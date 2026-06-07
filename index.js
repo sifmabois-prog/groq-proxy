@@ -4,6 +4,17 @@ const fetch = require("node-fetch");
 const app = express();
 app.use(express.json());
 
+// CORS - allow all origins (needed for Janitor AI browser requests)
+app.use((req, res, next) => {
+  res.header("Access-Control-Allow-Origin", "*");
+  res.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(200);
+  }
+  next();
+});
+
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 // Parameters that Groq does NOT support - strip these out
