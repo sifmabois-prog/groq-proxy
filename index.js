@@ -51,19 +51,42 @@ app.post("/v1/chat/completions", async (req, res) => {
       body: JSON.stringify(cleanBody),
     });
 
+    // Check if response status is not OK
+    if (!response.ok) {
+      const errorData = await response.json();
+      return res.status(response.status).json(errorData);
+    }
+
     if (isStreaming) {
-      // Pass streaming response straight through
+      // Set streaming headers
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
+      
+      // Pipe the response body directly
       response.body.pipe(res);
+      
+      // Handle pipe errors
+      response.body.on('error', (err) => {
+        console.error("Stream pipe error:", err);
+        if (!res.headersSent) {
+          res.status(500).json({ error: "Stream error", details: err.message });
+        } else {
+          res.end();
+        }
+      });
     } else {
       const data = await response.json();
       return res.status(response.status).json(data);
     }
   } catch (err) {
     console.error("Proxy error:", err);
-    return res.status(500).json({ error: "Proxy internal error", details: err.message });
+    if (!res.headersSent) {
+      return res.status(500).json({ error: "Proxy internal error", details: err.message });
+    } else {
+      // If headers already sent, just end the response
+      res.end();
+    }
   }
 });
 
