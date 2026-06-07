@@ -40,6 +40,8 @@ app.post("/v1/chat/completions", async (req, res) => {
       delete cleanBody[param];
     });
 
+    const isStreaming = cleanBody.stream === true;
+
     const response = await fetch(GROQ_API_URL, {
       method: "POST",
       headers: {
@@ -49,8 +51,16 @@ app.post("/v1/chat/completions", async (req, res) => {
       body: JSON.stringify(cleanBody),
     });
 
-    const data = await response.json();
-    return res.status(response.status).json(data);
+    if (isStreaming) {
+      // Pass streaming response straight through
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      response.body.pipe(res);
+    } else {
+      const data = await response.json();
+      return res.status(response.status).json(data);
+    }
   } catch (err) {
     console.error("Proxy error:", err);
     return res.status(500).json({ error: "Proxy internal error", details: err.message });
